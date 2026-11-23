@@ -1,0 +1,35 @@
+<Task xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task" version="1.2">
+  <RegistrationInfo>
+    <Description>Run the optional Sleepless Nights Discord bot after Windows starts.</Description>
+    <URI>\Circus Newsletter Discord Bot</URI>
+  </RegistrationInfo>
+  <Principals>
+    <Principal id="Author">
+      <UserId>INSTALLER_REPLACES_ACCOUNT</UserId>
+      <LogonType>Password</LogonType>
+    </Principal>
+  </Principals>
+  <Settings>
+    <MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>
+    <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>
+    <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>
+    <StartWhenAvailable>true</StartWhenAvailable>
+    <ExecutionTimeLimit>PT0S</ExecutionTimeLimit>
+    <RestartOnFailure>
+      <Interval>PT1M</Interval>
+      <Count>3</Count>
+    </RestartOnFailure>
+  </Settings>
+  <Triggers>
+    <BootTrigger>
+      <Enabled>true</Enabled>
+    </BootTrigger>
+  </Triggers>
+  <Actions Context="Author">
+    <Exec>
+      <Command>C:\Newsletter\.venv-bot\Scripts\python.exe</Command>
+      <Arguments>"C:\Newsletter\scripts\run_discord_bot.py"</Arguments>
+      <WorkingDirectory>C:\Newsletter</WorkingDirectory>
+    </Exec>
+  </Actions>
+</Task>

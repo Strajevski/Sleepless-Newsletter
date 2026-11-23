@@ -1,5 +1,6 @@
 .venv/
 .venv-host/
+.venv-bot/
 .pytest_cache/
 __pycache__/
 *.pyc

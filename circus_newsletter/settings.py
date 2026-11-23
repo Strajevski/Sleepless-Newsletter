@@ -31,6 +31,8 @@ DEFAULTS = {
     "codex": {"executable": None, "home_directory": None},
     "storage": {"data_directory": "."},
     "notifications": {"discord_enabled": True},
+    "discord_bot": {"enabled": False, "application_id": "", "guild_id": "",
+                    "notification_channel_id": ""},
 }
 
 
@@ -107,6 +109,15 @@ def load_settings(root: Path = PROJECT) -> dict:
             _text(value, f"codex.{key}")
     if type(settings["notifications"]["discord_enabled"]) is not bool:
         raise ValueError("notifications.discord_enabled must be true or false")
+    bot = settings["discord_bot"]
+    if type(bot["enabled"]) is not bool:
+        raise ValueError("discord_bot.enabled must be true or false")
+    for key in ("application_id", "guild_id", "notification_channel_id"):
+        value = bot[key]
+        if not isinstance(value, str) or (value and not re.fullmatch(r"[0-9]{15,25}", value)):
+            raise ValueError(f"discord_bot.{key} must be a Discord ID string or empty")
+    if bot["enabled"] and not all(bot[key] for key in ("application_id", "guild_id")):
+        raise ValueError("Enabled Discord bot needs application_id and guild_id")
     _text(settings["storage"]["data_directory"], "storage.data_directory")
     for key in ("signature",):
         newsletter[key] = newsletter[key].replace("{editor_name}", newsletter["editor_name"])

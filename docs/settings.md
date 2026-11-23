@@ -68,6 +68,11 @@ Changing this setting does **not** migrate files. Before changing it on an estab
 
 `notifications.discord_enabled` remains **true**, preserving the existing behaviour: a configured webhook can send notifications; a missing webhook does nothing. Setting it to false explicitly stops dispatch without deleting the webhook or notification state. Turning it back on may send pending notifications. The webhook itself remains in the existing secure store.
 
+`discord_bot` is an optional, disabled-by-default section for the separate Sleepless
+Nights process. Its `application_id`, `guild_id`, and `notification_channel_id` are
+Discord ID strings. The bot token is entered locally into the protected credential
+store, not this file. See [bot installation](install-discord-bot.md).
+
 ## Scope and safe edits
 
 Settings are read again when operations run; restart an already-running operation to ensure it uses edited values. Keep `version` at `1`. Unknown keys, malformed addresses, control characters in identity fields, unsupported email connections, and invalid option types are rejected. Settings should be ordinary JSON with no comments or trailing commas.

@@ -43,6 +43,12 @@
   "notifications": {
     "discord_enabled": true
   },
+  "discord_bot": {
+    "enabled": false,
+    "application_id": "",
+    "guild_id": "",
+    "notification_channel_id": ""
+  },
   "storage": {
     "data_directory": "."
   }

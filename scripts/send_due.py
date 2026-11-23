@@ -11,6 +11,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from circus_newsletter.core import setup_logging
 from circus_newsletter.delivery import send_campaign, send_due
+from circus_newsletter.run_state import record_run
 
 
 def main() -> int:
@@ -41,12 +42,22 @@ def main() -> int:
             outcomes = send_due(root, datetime.now(timezone.utc))
     except Exception:
         logging.exception("Delivery check failed")
+        try:
+            record_run(root, "delivery", success=False)
+        except OSError:
+            logging.exception("Could not record delivery run state")
         return 1
     for issue, kind, status in outcomes:
         print(f"{issue} {kind}: {status}")
-    return 1 if any(status in {"connection_failed", "needs_review", "missed_window",
+    failed = any(status in {"connection_failed", "needs_review", "missed_window",
                                "held_message_too_large", "retry_exhausted", "partial_refusal"}
-                    for _, _, status in outcomes) else 0
+                 for _, _, status in outcomes)
+    if outcomes:
+        try:
+            record_run(root, "delivery", success=not failed)
+        except OSError:
+            logging.exception("Could not record delivery run state")
+    return 1 if failed else 0
 
 
 if __name__ == "__main__":

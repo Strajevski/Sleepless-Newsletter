@@ -5,6 +5,7 @@ function Get-CircusTaskOwnership {
         'Circus Newsletter Intake' = @('intake.py')
         'Circus Newsletter Final Build' = @('schedule.py', 'intake.py')
         'Circus Newsletter Delivery' = @('send_due.py')
+        'Circus Newsletter Discord Bot' = @('run_discord_bot.py')
     }
     if (-not $scripts.ContainsKey([string]$Task.TaskName)) { return $false }
     # These installers register in the root task folder; similarly named tasks

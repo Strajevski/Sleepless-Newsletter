@@ -215,7 +215,7 @@ Check that the plan identifies the intended installation and only its owned task
 .\scripts\uninstall.ps1 -Apply
 ```
 
-Type `UNINSTALL` to confirm. The script removes recognised tasks owned by this installation and `.venv-host`. It preserves application files, settings, roster, credentials, submissions, issues, attachments, delivery journals, logs, state and external runtime storage. Shared Python, Codex CLI and Codex login are not removed.
+Type `UNINSTALL` to confirm. The script removes recognised tasks owned by this installation, `.venv-host`, and the optional `.venv-bot`. It preserves application files, settings, roster, credentials, submissions, issues, attachments, delivery journals, logs, state and external runtime storage. Shared Python, Codex CLI and Codex login are not removed. The bot can also be [uninstalled independently](docs/install-discord-bot.md#disable-or-uninstall).
 
 To remove the locally stored email/Discord credentials as well, preview first and then apply:
 

@@ -43,7 +43,7 @@ The AI editor uses the submitted text to select, organise and lightly edit news 
 
 The renderer turns the resulting issue into an HTML newsletter and a plain-text alternative, with contributor attribution, a gallery and the next deadline. Submitted non-image files and a text copy of the eligible submissions are attached separately. Image optimisation prepares a suitable outgoing copy when necessary, while the archived originals remain intact.
 
-At the scheduled delivery time, the system sends the issue privately to the roster through the configured mailbox. It records delivery results so later checks can distinguish recipients already accepted by the mail server from those still pending. After successful delivery, invitations open the next cycle; reminders go out before its deadline. Optional Discord notifications report operational events.
+At the scheduled delivery time, the system sends the issue privately to the roster through the configured mailbox. It records delivery results so later checks can distinguish recipients already accepted by the mail server from those still pending. After successful delivery, invitations open the next cycle; reminders go out before its deadline. Optional Discord notifications report operational events. An optional [Sleepless Nights bot](docs/install-discord-bot.md) adds read-only slash commands as a separate process.
 
 Retries, fallback drafts and delivery holds handle failures without assuming that every service call succeeds; their behaviour is explained below. Once configured and enabled, the scheduled tasks perform the routine work without an open terminal. Logs, generated previews and manual controls remain available for inspection or intervention.
 

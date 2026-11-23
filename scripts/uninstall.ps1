@@ -40,7 +40,7 @@ function Assert-LocalPlainPath([string]$Path) {
 
 function Assert-EnvironmentSafe([string]$Path, [string]$Base) {
     $full = Assert-LocalPlainPath $Path
-    if ($full -ne (Join-Path $Base '.venv-host') -or
+    if ($full -notin @((Join-Path $Base '.venv-host'), (Join-Path $Base '.venv-bot')) -or
         -not $full.StartsWith($Base.TrimEnd('\') + '\', [System.StringComparison]::OrdinalIgnoreCase)) {
         throw 'Environment removal target is outside the selected installation.'
     }
@@ -107,9 +107,12 @@ if (-not (Test-Path -LiteralPath (Join-Path $Root 'circus_newsletter') -PathType
 }
 $environment = Join-Path $Root '.venv-host'
 Assert-EnvironmentSafe -Path $environment -Base $Root
+$botEnvironment = Join-Path $Root '.venv-bot'
+Assert-EnvironmentSafe -Path $botEnvironment -Base $Root
 $tasks = @(Get-ScheduledTask -ErrorAction Stop)
 $owned = @($tasks | Where-Object { Get-CircusTaskOwnership -Task $_ -Root $Root })
-$references = @(Get-EnvironmentTaskReferences -Tasks $tasks -Environment $environment)
+$references = @((Get-EnvironmentTaskReferences -Tasks $tasks -Environment $environment)) +
+              @((Get-EnvironmentTaskReferences -Tasks $tasks -Environment $botEnvironment))
 foreach ($task in $references) {
     if (-not (Get-CircusTaskOwnership -Task $task -Root $Root)) {
         throw 'An unrecognised scheduled task uses this environment. Nothing was changed; inspect task ownership first.'
@@ -117,7 +120,7 @@ foreach ($task in $references) {
 }
 $credentials = @()
 if ($RemoveCredentials) {
-    foreach ($name in @('imap-password.dpapi', 'discord-webhook.dpapi')) {
+    foreach ($name in @('imap-password.dpapi', 'discord-webhook.dpapi', 'discord-bot-token.dpapi')) {
         $path = Join-Path $Root "config\secrets\$name"
         $null = Assert-LocalPlainPath $path
         if (Test-Path -LiteralPath $path -PathType Leaf) { $credentials += $path }
@@ -126,6 +129,7 @@ if ($RemoveCredentials) {
 Write-Host "Installation: $Root"
 foreach ($task in $owned) { Write-Host "Remove task: $($task.TaskPath)$($task.TaskName)" }
 if (Test-Path -LiteralPath $environment) { Write-Host "Remove local environment: $environment" }
+if (Test-Path -LiteralPath $botEnvironment) { Write-Host "Remove optional bot environment: $botEnvironment" }
 foreach ($path in $credentials) { Write-Host "Remove local credential: $path" }
 foreach ($task in $tasks) {
     if ($task.TaskName -like 'Circus Newsletter*' -and -not (Get-CircusTaskOwnership -Task $task -Root $Root)) {
@@ -162,11 +166,14 @@ foreach ($task in $owned) {
     Unregister-ScheduledTask -TaskName $task.TaskName -TaskPath $task.TaskPath -Confirm:$false -ErrorAction Stop
 }
 $remaining = @(Get-ScheduledTask -ErrorAction Stop)
-if (@(Get-EnvironmentTaskReferences -Tasks $remaining -Environment $environment).Count) {
+if (@(Get-EnvironmentTaskReferences -Tasks $remaining -Environment $environment).Count -or
+    @(Get-EnvironmentTaskReferences -Tasks $remaining -Environment $botEnvironment).Count) {
     throw 'A scheduled task still references the environment; environment and credentials were preserved.'
 }
 Assert-EnvironmentSafe -Path $environment -Base $Root
 if (Test-Path -LiteralPath $environment) { Remove-Item -LiteralPath $environment -Recurse -Force -ErrorAction Stop }
+Assert-EnvironmentSafe -Path $botEnvironment -Base $Root
+if (Test-Path -LiteralPath $botEnvironment) { Remove-Item -LiteralPath $botEnvironment -Recurse -Force -ErrorAction Stop }
 foreach ($path in $credentials) {
     $null = Assert-LocalPlainPath $path
     Remove-Item -LiteralPath $path -Force -ErrorAction Stop

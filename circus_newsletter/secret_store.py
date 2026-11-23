@@ -12,6 +12,7 @@ from pathlib import Path
 
 SECRET_NAME = "imap-password.dpapi"
 DISCORD_SECRET_NAME = "discord-webhook.dpapi"
+DISCORD_BOT_SECRET_NAME = "discord-bot-token.dpapi"
 _UI_FORBIDDEN = 0x1
 _LOCAL_MACHINE = 0x4
 
@@ -82,7 +83,7 @@ def _restrict_directory(directory: Path) -> None:
 
 
 def store_secret(root: Path, filename: str, value: str) -> None:
-    if filename not in {SECRET_NAME, DISCORD_SECRET_NAME}:
+    if filename not in {SECRET_NAME, DISCORD_SECRET_NAME, DISCORD_BOT_SECRET_NAME}:
         raise ValueError("Unknown secret filename")
     if not value:
         raise ValueError("Secret is empty")
@@ -102,7 +103,7 @@ def store_secret(root: Path, filename: str, value: str) -> None:
 
 
 def read_secret(root: Path, filename: str) -> str:
-    if filename not in {SECRET_NAME, DISCORD_SECRET_NAME}:
+    if filename not in {SECRET_NAME, DISCORD_SECRET_NAME, DISCORD_BOT_SECRET_NAME}:
         raise ValueError("Unknown secret filename")
     path = root / "config" / "secrets" / filename
     if not path.exists():
