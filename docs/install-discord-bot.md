@@ -92,7 +92,21 @@ Paste the bot token only at the hidden `Discord bot token` prompt. The token is 
 as `config/secrets/discord-bot-token.dpapi` using the existing Windows DPAPI store and
 restricted directory ACL. It is bound to the machine, so repeat this step when moving
 from dev to production. Do not copy the DPAPI file, put the token in JSON, or pass it
-on a command line. To check local storage without contacting Discord:
+on a command line.
+
+On some Windows terminals, Ctrl+V at Python's hidden prompt enters a control
+character instead of pasting. If that happens, copy the token to the clipboard
+and pipe it directly to the helper instead:
+
+```powershell
+Get-Clipboard -Raw | .\.venv-bot\Scripts\python.exe scripts\configure_discord_bot.py --stdin
+```
+
+The token does not appear in the command line or output. Clear your clipboard
+afterward if desired. The helper rejects control characters and whitespace in
+either entry mode.
+
+To check local storage without contacting Discord:
 
 ```powershell
 .\.venv-bot\Scripts\python.exe scripts\configure_discord_bot.py --check
@@ -115,7 +129,8 @@ The bot registers its commands for the configured server on startup. In that ser
 try `/sleepless schedule`, then `/sleepless status`, followed by submissions and issue
 commands for a known archive week. If a week is omitted for `/sleepless issue`, the
 current newsletter week is used. Use `2026-W47` or `2026-47` style when a week is supplied.
-Long submission text is returned as a text attachment. A preview with referenced
+Submission contents include the archived text body, not the original image or file
+attachments. Long submission text is returned as a `.txt` attachment. A preview with referenced
 images is returned as a ZIP containing its HTML and those images. If the package is
 over Discord's upload limit, the bot tries `issue.txt`.
 

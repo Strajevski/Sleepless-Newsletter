@@ -3,12 +3,13 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
 from circus_newsletter.settings import DEFAULTS
 
 try:
-    from circus_newsletter.discord_bot import SleeplessBot
+    from circus_newsletter.discord_bot import SleeplessBot, _issue, _reply
 except ImportError:
     SleeplessBot = None
 
@@ -34,6 +35,33 @@ class BotCommandTests(unittest.TestCase):
             self.assertEqual(names, {"status", "schedule", "submissions", "issue"})
             submissions = next(c for c in commands[0].commands if c.name == "submissions")
             self.assertEqual({c.name for c in submissions.commands}, {"list", "show"})
+
+
+@unittest.skipIf(SleeplessBot is None, "optional discord.py dependency is not installed")
+class BotAttachmentTests(unittest.IsolatedAsyncioTestCase):
+    async def test_long_submission_uses_interaction_file_limit(self):
+        send = AsyncMock()
+        interaction = SimpleNamespace(filesize_limit=3000,
+                                      followup=SimpleNamespace(send=send))
+        await _reply(interaction, "x" * 2000, filename="submission.txt")
+        send.assert_awaited_once()
+        self.assertEqual(send.await_args.kwargs["file"].filename, "submission.txt")
+
+    async def test_issue_uses_interaction_file_limit(self):
+        send = AsyncMock()
+        interaction = SimpleNamespace(filesize_limit=3000,
+                                      response=SimpleNamespace(defer=AsyncMock()),
+                                      followup=SimpleNamespace(send=send))
+        with tempfile.TemporaryDirectory() as temporary, \
+             patch("circus_newsletter.discord_bot.bot_read.load_schedule", return_value={}), \
+             patch("circus_newsletter.discord_bot.bot_read.issue_week", return_value="2026-W47"), \
+             patch("circus_newsletter.discord_bot.bot_read.issue_state",
+                   return_value=("working preview", Path(temporary) / "issue-preview.html")), \
+             patch("circus_newsletter.discord_bot.bot_read.issue_attachment",
+                   return_value=("issue-preview.html", b"x" * 2000)):
+            await _issue(interaction, Path(temporary), "2026-W47")
+        send.assert_awaited_once()
+        self.assertEqual(send.await_args.kwargs["file"].filename, "issue-preview.html")
 
 
 @unittest.skipIf(SleeplessBot is None, "optional discord.py dependency is not installed")

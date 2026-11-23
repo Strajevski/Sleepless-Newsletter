@@ -23,7 +23,7 @@ async def _reply(interaction: discord.Interaction, content: str, *, filename: st
         await interaction.followup.send(content, allowed_mentions=discord.AllowedMentions.none())
     else:
         raw = content.encode("utf-8")
-        if len(raw) > interaction.attachment_size_limit:
+        if len(raw) > interaction.filesize_limit:
             await interaction.followup.send("The result exceeds this channel's file limit.")
         else:
             await interaction.followup.send(file=discord.File(io.BytesIO(raw), filename=filename),
@@ -50,11 +50,11 @@ async def _issue(interaction: discord.Interaction, root: Path, week: str | None)
             await _reply(interaction, f"{selected}: {label}. No generated issue file is available.")
             return
         filename, raw = await asyncio.to_thread(bot_read.issue_attachment, root, selected, path)
-        if len(raw) > interaction.attachment_size_limit:
+        if len(raw) > interaction.filesize_limit:
             fallback = path.with_name("issue.txt")
             if fallback.is_file():
                 filename, raw = await asyncio.to_thread(bot_read.issue_attachment, root, selected, fallback)
-            if len(raw) > interaction.attachment_size_limit:
+            if len(raw) > interaction.filesize_limit:
                 await _reply(interaction, f"{selected}: {label}. The file exceeds this channel's upload limit.")
                 return
         await interaction.followup.send(f"{selected}: {label}.",
@@ -174,5 +174,7 @@ def main(root: Path) -> None:
     if not config["enabled"]:
         raise RuntimeError("Set discord_bot.enabled to true before starting the bot")
     token = read_secret(root, DISCORD_BOT_SECRET_NAME)
+    from circus_newsletter.bot_installation import validate_bot_token
+    validate_bot_token(token)
     bot = SleeplessBot(root)
     bot.run(token, log_handler=None)

@@ -17,3 +17,15 @@ def require_local_bot_root(root: Path) -> None:
             "then run this command again. The DPAPI token is bound to the machine "
             "where Python runs."
         )
+
+
+def validate_bot_token(value: str) -> None:
+    """Catch failed Windows console paste before a network login attempt."""
+    if not value:
+        raise ValueError("Bot token is empty")
+    if any(not 33 <= ord(char) <= 126 for char in value):
+        raise ValueError(
+            "Bot token contains whitespace or a control character. The Windows hidden "
+            "prompt may capture Ctrl+V rather than paste; use --stdin with a clipboard "
+            "pipe or paste using the terminal's context menu."
+        )

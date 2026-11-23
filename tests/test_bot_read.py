@@ -36,7 +36,8 @@ class BotReadTests(unittest.TestCase):
         record = {"issue_week": "2026-W47", "submission_id": "alice-001",
                   "member_id": "alice", "display_name": "Alice", "subject": "An update",
                   "received_at": "2026-11-18T10:00:00+00:00", "flags": [],
-                  "attachments": [], "parsed_markdown": "submissions/alice-001.md",
+                  "attachments": [{"original_filename": "photo.jpg"}],
+                  "parsed_markdown": "submissions/alice-001.md",
                   "sender_email": "private@example.com"}
         (self.issue / "submissions/alice-001.json").write_text(json.dumps(record), encoding="utf-8")
         (self.issue / "submissions/alice-001.md").write_text(
@@ -49,6 +50,7 @@ class BotReadTests(unittest.TestCase):
         body = submission_contents(self.root, "2026-W47", "alice")
         self.assertIn("A short update", body)
         self.assertNotIn("private@example.com", body)
+        self.assertNotIn("photo.jpg", body)
         self.assertEqual(load_settings(self.root)["discord_bot"]["enabled"], False)
 
     def test_week_parsing_and_schedule(self):

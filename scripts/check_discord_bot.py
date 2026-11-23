@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from circus_newsletter.bot_installation import require_local_bot_root
+from circus_newsletter.bot_installation import require_local_bot_root, validate_bot_token
 from circus_newsletter.secret_store import DISCORD_BOT_SECRET_NAME, read_secret
 from circus_newsletter.settings import data_directory, load_settings
 
@@ -29,8 +29,7 @@ def main() -> int:
             ".\\.venv-bot\\Scripts\\python.exe scripts\\check_discord_bot.py "
             "from the installation root."
         ) from exc
-    if not read_secret(root, DISCORD_BOT_SECRET_NAME).strip():
-        raise ValueError("Bot token is empty")
+    validate_bot_token(read_secret(root, DISCORD_BOT_SECRET_NAME))
     archive = data_directory(root) / "issues"
     print("Discord bot settings, dependency, and local token: ready")
     print("Archive directory:", "present" if archive.is_dir() else "not yet present")

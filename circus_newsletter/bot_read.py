@@ -99,7 +99,7 @@ def submission_contents(root: Path, week: str, contributor: str | None = None) -
         state = "held" if flags & BLOCKING_FLAGS else "eligible"
         sections.append(f"{record.get('display_name', 'Unknown')} — {record['submission_id']} ({state})\n"
                         f"Subject: {record.get('subject', '')}\n"
-                        f"Attachments: {', '.join(a.get('original_filename', '') for a in record.get('attachments', [])) or 'none'}\n\n"
+                        "\n"
                         f"{body or '[no text body]'}")
     return "\n\n---\n\n".join(sections)
 
