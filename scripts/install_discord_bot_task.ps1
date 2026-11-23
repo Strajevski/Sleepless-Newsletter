@@ -24,10 +24,10 @@ Assert-CircusTaskCanBeRegistered -TaskName $taskName -Root $Root
 $runtime = [System.IO.Path]::GetTempFileName()
 try {
     [xml]$xml = Get-Content -LiteralPath (Join-Path $Root 'config\discord-bot-task.xml') -Raw
-    $xml.Task.Principals.Principal.UserId = $Account
-    $xml.Task.Actions.Exec.Command = $python
-    $xml.Task.Actions.Exec.WorkingDirectory = $Root
-    $xml.Task.Actions.Exec.Arguments = '"' + (Join-Path $Root 'scripts\run_discord_bot.py') + '"'
+    $xml.SelectSingleNode("//*[local-name()='Principal']/*[local-name()='UserId']").InnerText = [string]$Account
+    $xml.SelectSingleNode("//*[local-name()='Exec']/*[local-name()='Command']").InnerText = [string]$python
+    $xml.SelectSingleNode("//*[local-name()='Exec']/*[local-name()='WorkingDirectory']").InnerText = [string]$Root
+    $xml.SelectSingleNode("//*[local-name()='Exec']/*[local-name()='Arguments']").InnerText = '"' + (Join-Path $Root 'scripts\run_discord_bot.py') + '"'
     $enabledNode = $xml.Task.Settings.SelectSingleNode("*[local-name()='Enabled']")
     if ($null -eq $enabledNode) {
         $enabledNode = $xml.CreateElement('Enabled', $xml.DocumentElement.NamespaceURI)
