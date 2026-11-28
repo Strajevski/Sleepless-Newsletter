@@ -2,7 +2,7 @@
   "enabled": true,
   "model": "gpt-6-luna",
   "reasoning_effort": "low",
-  "prompt": "prompts/captions-v1.md",
+  "prompt": "prompts/captions-v1.1.md",
   "output_schema": "config/captioner-output.schema.json",
   "inspection_max_side": 1024,
   "inspection_jpeg_quality": 82,
