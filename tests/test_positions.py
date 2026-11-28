@@ -45,6 +45,20 @@ class PositionValidationTests(unittest.TestCase):
         self.assertEqual(_issue_context(issue, "bob-001"), [{"section": "long", "text": "Lorem ipsum"}])
         self.assertEqual(_group_positions(issue["long_and_short"]["long"])[0]["attribution"], "Alex, Bob")
 
+    def test_pair_count_survives_validation_and_issue_conversion(self):
+        self.draft["long_and_short"]["paired_count"] = 1
+        validate_draft(self.draft, "2026-W40", self.records)
+        issue = issue_from_draft(self.draft, self.records)
+        self.assertEqual(issue["long_and_short"]["paired_count"], 1)
+
+    def test_invalid_pair_counts_are_rejected(self):
+        for count in (-1, True, 2, "1"):
+            with self.subTest(count=count):
+                draft = copy.deepcopy(self.draft)
+                draft["long_and_short"]["paired_count"] = count
+                with self.assertRaisesRegex(EditorFailure, "paired_count"):
+                    validate_draft(draft, "2026-W40", self.records)
+
     def test_invalid_positions_are_rejected(self):
         for invalid in (None, [], {}, {"long": [], "short": "bad"},
                         {"long": [{"text": "", "source_ids": ["alex-001"]}], "short": []},

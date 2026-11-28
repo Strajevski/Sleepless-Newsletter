@@ -17,9 +17,10 @@
       "text": {"type": "string"}
     }, "required": ["member_id", "source_ids", "text"], "additionalProperties": false}},
     "long_and_short": {"type": "object", "properties": {
+      "paired_count": {"type": "integer", "minimum": 0},
       "long": {"type": "array", "items": {"$ref": "#/$defs/position"}},
       "short": {"type": "array", "items": {"$ref": "#/$defs/position"}}
-    }, "required": ["long", "short"], "additionalProperties": false},
+    }, "required": ["paired_count", "long", "short"], "additionalProperties": false},
     "gallery": {"type": "array", "items": {"type": "object", "properties": {},
                 "required": [], "additionalProperties": false}},
     "sleepless_take": {"type": "string"},

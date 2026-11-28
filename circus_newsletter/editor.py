@@ -222,11 +222,17 @@ def validate_draft(draft: dict, issue: str, records: list[dict]) -> None:
             elif not isinstance(item.get("text"), str) or not item["text"].strip():
                 raise EditorFailure(f"editor draft has empty {section} text")
     positions = draft.get("long_and_short", {"long": [], "short": []})
-    if not isinstance(positions, dict) or set(positions) != {"long", "short"}:
+    if (not isinstance(positions, dict)
+            or set(positions) not in ({"long", "short"}, {"paired_count", "long", "short"})):
         raise EditorFailure("editor draft has invalid long_and_short")
     for side in ("long", "short"):
         if not isinstance(positions[side], list):
             raise EditorFailure("editor draft has invalid long_and_short list")
+    paired_count = positions.get("paired_count", 0)
+    if (type(paired_count) is not int or paired_count < 0
+            or paired_count > min(len(positions["long"]), len(positions["short"]))):
+        raise EditorFailure("editor draft has invalid long_and_short paired_count")
+    for side in ("long", "short"):
         for item in positions[side]:
             if (not isinstance(item, dict) or set(item) != {"text", "source_ids"}
                     or not isinstance(item["text"], str) or not item["text"].strip()
@@ -320,6 +326,9 @@ def issue_from_draft(draft: dict, records: list[dict]) -> dict:
                for item in draft.get("long_and_short", {}).get(side, [])]
         for side in ("long", "short")
     }
+    paired_count = draft.get("long_and_short", {}).get("paired_count")
+    if paired_count is not None:
+        positions["paired_count"] = paired_count
     return {"issue_week": draft["issue_week"], "title": draft["title"],
             "summary": draft["summary"], "feed": feed,
             "worth_your_time": draft["worth_your_time"], "personal_updates": updates,
