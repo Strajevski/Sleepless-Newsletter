@@ -62,6 +62,24 @@ def _group_positions(items: list[dict]) -> list[dict]:
             for item in grouped.values()]
 
 
+def _position_markup(item: dict) -> str:
+    return (
+        '<span style="font-size:16px;line-height:1.18;overflow-wrap:anywhere;">'
+        + _escape(item["text"]) + '</span> '
+        '<span style="display:inline-block;white-space:nowrap;color:#6b736d;'
+        'font-size:13px;line-height:1.18;">- '
+        + _escape(item["attribution"]) + '</span>'
+    )
+
+
+def _paired_count(positions: dict) -> int:
+    count = positions.get("paired_count", 0)
+    if (type(count) is not int or count < 0
+            or count > min(len(positions.get("long", [])), len(positions.get("short", [])))):
+        raise ValueError("Long/Short paired_count is invalid")
+    return count
+
+
 def _sleepless_take(issue: dict, *, allow_empty: bool = False) -> str:
     take = issue.get("sleepless_take", "")
     if not isinstance(take, str) or (not take.strip() and not allow_empty):
@@ -157,31 +175,72 @@ def render_html(issue: dict, schedule: dict, template_path: Path, *, preview: bo
         )
 
     positions = issue.get("long_and_short", {})
-    position_columns = []
+    positions_html = ""
     if any(positions.get(side) for side in ("long", "short")):
+        paired_count = _paired_count(positions)
+        headings_html = []
+        for side, label in (("long", "Long"), ("short", "Short")):
+            pad = "0 16px 10px 0" if side == "long" else "0 0 10px 16px"
+            headings_html.append(
+                '<td width="50%" style="width:50%;padding:' + pad + ';">'
+                '<h2 style="margin:0;color:#20463a;font-size:13px;line-height:1.4;'
+                'font-weight:700;letter-spacing:1.4px;">'
+                + _escape(headings.get(side, label).upper()) + '</h2></td>'
+            )
+        parts = [
+            '<table class="circus-position-head" role="presentation" cellpadding="0" cellspacing="0" '
+            'border="0" width="100%" style="border-collapse:collapse;width:100%;table-layout:fixed;">'
+            '<tr>' + "".join(headings_html) + '</tr></table>'
+        ]
+        for index in range(paired_count):
+            cells = []
+            for side, label in (("long", "Long"), ("short", "Short")):
+                item = _group_positions([positions[side][index]])[0]
+                cells.append(
+                    '<td class="circus-position-column circus-pair-cell'
+                    + (' circus-pair-short' if side == "short" else "")
+                    + '" width="50%" valign="top" style="width:50%;padding:15px 16px;vertical-align:top;">'
+                    '<span class="circus-mobile-label" style="display:none;margin:0 0 5px;'
+                    'color:#20463a;font-size:11px;font-weight:700;letter-spacing:1.2px;">'
+                    + _escape(headings.get(side, label).upper()) + '</span>'
+                    + _position_markup(item) + '</td>'
+                )
+            parts.append(
+                '<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" '
+                'style="border-collapse:collapse;width:100%;table-layout:fixed;'
+                'margin-bottom:8px;background:#eff5f0;"><tr>'
+                + "".join(cells) + '</tr></table>'
+            )
+        columns = []
         for side, label in (("long", "Long"), ("short", "Short")):
             entries = "".join(
-                '<p style="margin:0 0 16px;font-size:16px;line-height:1.6;overflow-wrap:anywhere;">'
-                + _escape(item["text"])
-                + ' <span style="color:#6b736d;font-size:13px;">- '
-                + _escape(item["attribution"]) + '</span></p>'
-                for item in _group_positions(positions.get(side, []))
+                '<p style="margin:0 0 17px;line-height:1.18;overflow-wrap:anywhere;">'
+                + _position_markup(item) + '</p>'
+                for item in _group_positions(positions.get(side, [])[paired_count:])
             )
-            position_columns.append(
-                '<td class="circus-position-column" width="50%" valign="top" '
-                'style="width:50%;padding:0 18px 0 0;vertical-align:top;">'
-                '<h2 style="margin:0 0 19px;color:#20463a;font-size:13px;line-height:1.4;'
-                'font-weight:700;letter-spacing:1.4px;">'
-                + _escape(headings.get(side, label).upper()) + '</h2>' + entries + '</td>'
+            pad = "0 18px 0 0" if side == "long" else "0 0 0 18px"
+            columns.append(
+                '<td class="circus-position-column'
+                + (' circus-short-column' if side == "short" else "")
+                + '" width="50%" valign="top" style="width:50%;padding:' + pad
+                + ';vertical-align:top;">'
+                '<span class="circus-mobile-label" style="display:none;margin:0 0 8px;'
+                'color:#20463a;font-size:11px;font-weight:700;letter-spacing:1.2px;">'
+                + _escape(headings.get(side, label).upper()) + '</span>' + entries + '</td>'
             )
-    positions_html = (
-        '<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" '
-        'style="border-collapse:collapse;width:100%;margin-top:24px;">'
-        '<tr><td style="border-top:1px solid #d7dcd6;padding-top:22px;">'
-        '<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" '
-        'style="border-collapse:collapse;width:100%;table-layout:fixed;"><tr>'
-        + "".join(position_columns) + '</tr></table></td></tr></table>'
-    ) if position_columns else ""
+        if any(positions.get(side, [])[paired_count:] for side in ("long", "short")):
+            parts.append(
+                '<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" '
+                'style="border-collapse:collapse;width:100%;table-layout:fixed;'
+                + ('margin-top:14px;' if paired_count else '') + '"><tr>'
+                + "".join(columns) + '</tr></table>'
+            )
+        positions_html = (
+            '<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" '
+            'style="border-collapse:collapse;width:100%;margin-top:24px;">'
+            '<tr><td style="border-top:1px solid #d7dcd6;padding-top:22px;">'
+            + "".join(parts) + '</td></tr></table>'
+        )
 
     gallery = []
     for item in issue.get("gallery", []):
@@ -241,9 +300,20 @@ def render_text(issue: dict, schedule: dict, *, allow_empty_take: bool = False,
                        ("gallery", issue.get("gallery", []))):
         if key == "long_and_short":
             if any(items.get(side) for side in ("long", "short")):
+                paired_count = _paired_count(items)
+                if paired_count:
+                    lines.extend(["PAIRED LONG / SHORT", ""])
+                    for index in range(paired_count):
+                        long = _group_positions([items["long"][index]])[0]
+                        short = _group_positions([items["short"][index]])[0]
+                        lines.extend([f"{long['text']} - {long['attribution']} | "
+                                      f"{short['text']} - {short['attribution']}", ""])
                 for side, label in (("long", "Long"), ("short", "Short")):
+                    remainder = items.get(side, [])[paired_count:]
+                    if not remainder and paired_count:
+                        continue
                     lines.extend([headings.get(side, label).upper(), ""])
-                    for item in _group_positions(items.get(side, [])):
+                    for item in _group_positions(remainder):
                         lines.extend([f"{item['text']} - {item['attribution']}", ""])
             continue
         if items:

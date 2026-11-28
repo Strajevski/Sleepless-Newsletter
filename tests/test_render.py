@@ -103,7 +103,33 @@ class RenderTests(unittest.TestCase):
         self.assertIn("Not lorem ipsum - Charlie", text)
         self.assertIn("SHORT\n\nLorem ipsum - Charlie", text)
         page = render_html(self.issue, self.schedule, self.template, preview=True, settings=self.settings)
-        self.assertIn('Lorem ipsum <span style="color:#6b736d;font-size:13px;">- Alex, Bob</span>', page)
+        self.assertIn('display:inline-block;white-space:nowrap;color:#6b736d;', page)
+        self.assertIn('>- Alex, Bob</span>', page)
+
+    def test_only_explicit_pairs_get_shared_background(self):
+        self.issue["long_and_short"] = {
+            "paired_count": 1,
+            "long": [{"text": "Capitalism", "attribution": "Alex"},
+                     {"text": "Cupcakes", "attribution": "Bob"}],
+            "short": [{"text": "Socialism; Communism", "attribution": "Alex"},
+                      {"text": "Mercedes cars", "attribution": "Charlie"}],
+        }
+        page = render_html(self.issue, self.schedule, self.template, preview=True, settings=self.settings)
+        pair = page[page.index("Capitalism"):page.index("Cupcakes")]
+        self.assertIn("Socialism; Communism", pair)
+        self.assertEqual(page.count("background:#eff5f0"), 1)
+        self.assertIn("Cupcakes", page)
+        self.assertIn("Mercedes cars", page)
+        self.assertIn("circus-short-column", page)
+        plain = render_text(self.issue, self.schedule, settings=self.settings)
+        self.assertIn("PAIRED LONG / SHORT\n\nCapitalism - Alex | Socialism; Communism - Alex", plain)
+        self.assertIn("LONG\n\nCupcakes - Bob", plain)
+        self.assertIn("SHORT\n\nMercedes cars - Charlie", plain)
+
+    def test_invalid_pair_count_is_rejected(self):
+        self.issue["long_and_short"]["paired_count"] = 4
+        with self.assertRaisesRegex(ValueError, "paired_count"):
+            render_html(self.issue, self.schedule, self.template, preview=True, settings=self.settings)
 
     def test_gallery_requires_real_image_for_non_preview_render(self):
         with self.assertRaisesRegex(ValueError, "image_src"):
