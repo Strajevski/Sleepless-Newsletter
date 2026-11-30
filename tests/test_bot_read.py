@@ -53,6 +53,20 @@ class BotReadTests(unittest.TestCase):
         self.assertNotIn("photo.jpg", body)
         self.assertEqual(load_settings(self.root)["discord_bot"]["enabled"], False)
 
+    def test_submission_view_trims_archived_spanish_reply(self):
+        self._submission()
+        path = self.issue / "submissions/alice-001.md"
+        archived = path.read_text(encoding="utf-8").rstrip() + (
+            "\n\n> El 30 nov 2026, a las 8:00, sleepless.circus.news@gmail.com escribió:\n"
+            "> \n> Hello Circus,\n> Submissions are open for Circus Newsletter №11.\n"
+        )
+        path.write_text(archived, encoding="utf-8")
+        view = submission_contents(self.root, "2026-W47", "alice")
+        self.assertIn("A short update.", view)
+        self.assertNotIn("Hello Circus", view)
+        self.assertNotIn("escribió", view)
+        self.assertEqual(path.read_text(encoding="utf-8"), archived)
+
     def test_week_parsing_and_schedule(self):
         schedule = json.loads((self.root / "config/schedule.json").read_text())
         now = datetime(2026, 11, 19, tzinfo=timezone.utc)

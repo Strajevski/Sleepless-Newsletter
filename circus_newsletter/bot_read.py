@@ -13,7 +13,7 @@ from pathlib import Path
 from urllib.parse import unquote
 
 from circus_newsletter.clock import event_at, load_schedule
-from circus_newsletter.core import BLOCKING_FLAGS, _issue_date, issue_for
+from circus_newsletter.core import BLOCKING_FLAGS, _issue_date, issue_for, strip_reply_history
 from circus_newsletter.settings import data_directory
 
 
@@ -94,7 +94,7 @@ def submission_contents(root: Path, week: str, contributor: str | None = None) -
         content = markdown.read_text(encoding="utf-8")
         if not content.startswith("---\n") or "\n---\n\n" not in content:
             raise ValueError("Archived submission format is invalid")
-        body = content.split("\n---\n\n", 1)[1].strip()
+        body = strip_reply_history(content.split("\n---\n\n", 1)[1])
         flags = set(record.get("flags", []))
         state = "held" if flags & BLOCKING_FLAGS else "eligible"
         sections.append(f"{record.get('display_name', 'Unknown')} — {record['submission_id']} ({state})\n"

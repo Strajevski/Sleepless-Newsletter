@@ -220,6 +220,49 @@ class PipelineTests(unittest.TestCase):
         forwarded = "My note\n\n---------- Forwarded message ---------\nOriginal contribution"
         self.assertEqual(strip_reply_history(forwarded), forwarded)
 
+    def test_localized_reply_history_is_trimmed(self):
+        headers = (
+            "El lun, 30 nov 2026 a las 10:00, Ana <ana@example.com> escribió:",
+            "Il giorno lun 30 nov 2026 alle 10:00, Ana <ana@example.com> ha scritto:",
+            "Le lun. 30 nov. 2026 à 10:00, Ana <ana@example.com> a écrit :",
+            "Le lun. 30 nov. 2026 à 10:00, Ana <ana@example.com> a écrit\u00a0:",
+            "Em seg., 30 de nov. de 2026 às 10:00, Ana <ana@example.com> escreveu:",
+            "No dia 30 de nov. de 2026, Ana <ana@example.com> escreveu:",
+        )
+        originals = ("Mensaje original", "Messaggio originale", "Message d’origine",
+                     "Mensagem original")
+        for header in headers:
+            with self.subTest(header=header):
+                self.assertEqual(strip_reply_history(f"My note\n\n{header}\n> Old note"),
+                                 "My note")
+        actual_spanish_header = (
+            "> El 30 nov 2026, a las 8:00, sleepless.circus.news@gmail.com escribió:"
+        )
+        for new_text in ("A personal update.", "A book recommendation."):
+            with self.subTest(new_text=new_text):
+                self.assertEqual(strip_reply_history(
+                    f"{new_text}\n\n{actual_spanish_header}\n> \n> Hello Circus,\n"
+                    "> Submissions are open for Circus Newsletter №11."
+                ), new_text)
+        for label in originals:
+            with self.subTest(label=label):
+                self.assertEqual(strip_reply_history(f"My note\n\n-----{label}-----\nOld note"),
+                                 "My note")
+        for fields in (
+            ("De", "Enviado", "Para", "Asunto"),
+            ("Da", "Inviato", "A", "Oggetto"),
+            ("De", "Envoyé", "À", "Objet"),
+            ("De", "Enviado", "Para", "Assunto"),
+        ):
+            block = "\n".join(f"{field}: value" for field in fields)
+            with self.subTest(fields=fields):
+                self.assertEqual(strip_reply_history(f"My note\n\n{block}\nOld note"),
+                                 "My note")
+        self.assertEqual(strip_reply_history("El lunes Ana escribió: una historia"),
+                         "El lunes Ana escribió: una historia")
+        self.assertEqual(strip_reply_history("My note\n\n---------- Mensaje reenviado ---------\nOld note"),
+                         "My note\n\n---------- Mensaje reenviado ---------\nOld note")
+
     def test_ingest_stores_only_new_reply_text_and_links(self):
         body = ("New note https://example.com/new\n\n"
                 "On Sat, 17 Oct 2026 at 18:00, <newsletter@example.com> wrote:\n"

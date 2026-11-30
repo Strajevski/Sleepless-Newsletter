@@ -32,9 +32,25 @@ BLOCKING_FLAGS = {"unknown_sender", "empty_submission", "duplicate_message_id",
                   "test_submission", "after_finalization", "unresolved_relay_identity",
                   "administrative_email"}
 REPLY_ON = re.compile(
-    r"(?im)^[ \t]*>?[ \t]*On[ \t]+[^\n]{0,500}(?:@|<[^>]+>)[^\n]{0,200}[ \t]+wrote:[ \t]*$"
+    r"(?im)^[ \t]*>?[ \t]*(?:On|El|Il(?: giorno)?|Le|Em|No dia)[ \t]+"
+    r"[^\n]{0,500}(?:@|<[^>]+>)[^\n]{0,200}[ \t]+"
+    r"(?:wrote|escribi[oó]|ha scritto|a écrit|escreveu)[ \t\u00a0]*:[ \t\u00a0]*$"
 )
-ORIGINAL_MESSAGE = re.compile(r"(?im)^[ \t]*-{5,}[ \t]*Original Message[ \t]*-{5,}[ \t]*$")
+ORIGINAL_MESSAGE = re.compile(
+    r"(?im)^[ \t]*-{5,}[ \t]*(?:Original Message|Mensaje original|"
+    r"Messaggio originale|Message d['’]origine|Mensagem original)[ \t]*-{5,}[ \t]*$"
+)
+REPLY_HEADERS = {
+    "english": {"from", "sent", "to", "subject"},
+    "spanish": {"de", "enviado", "para", "asunto"},
+    "italian": {"da", "inviato", "a", "oggetto"},
+    "french": {"de", "envoyé", "à", "objet"},
+    "portuguese": {"de", "enviado", "para", "assunto"},
+}
+REPLY_HEADER = re.compile(
+    r"(?im)^[ \t]*(From|Sent|To|Subject|De|Enviado|Para|Asunto|Da|"
+    r"Inviato|A|Oggetto|Envoyé|À|Objet|Assunto):"
+)
 CID_PLACEHOLDER = re.compile(r"(?im)^[ \t]*(?:\[cid:[^\]]+\]|<cid:[^>]+>)[ \t]*$")
 
 
@@ -161,17 +177,15 @@ def strip_reply_history(body: str) -> str:
             continue
         start = index + 1 if "_" in line else index
         block = "".join(lines[start:start + 10])
-        headers = {match.group(1).casefold() for match in re.finditer(
-            r"(?im)^[ \t]*(From|Sent|To|Subject):", block)}
-        if {"from", "sent", "to", "subject"}.issubset(headers):
+        headers = {match.group(1).casefold() for match in REPLY_HEADER.finditer(block)}
+        if any(expected.issubset(headers) for expected in REPLY_HEADERS.values()):
             cutoffs.append(offsets[index])
     for index, line in enumerate(lines):
-        if not re.match(r"(?i)^[ \t]*From:", line):
+        if not re.match(r"(?i)^[ \t]*(?:From|De|Da):", line):
             continue
         block = "".join(lines[index:index + 10])
-        headers = {match.group(1).casefold() for match in re.finditer(
-            r"(?im)^[ \t]*(From|Sent|To|Subject):", block)}
-        if {"from", "sent", "to", "subject"}.issubset(headers):
+        headers = {match.group(1).casefold() for match in REPLY_HEADER.finditer(block)}
+        if any(expected.issubset(headers) for expected in REPLY_HEADERS.values()):
             cutoffs.append(offsets[index - 1] if index and re.fullmatch(
                 r"[ \t]*_{10,}[ \t]*(?:\n)?", lines[index - 1]) else offsets[index])
     if cutoffs:
