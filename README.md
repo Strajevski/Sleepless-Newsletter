@@ -2,6 +2,8 @@
 
 A Windows newsletter pipeline for collecting email submissions, preparing AI-edited or deterministic fallback drafts, rendering HTML/plain text, and delivering scheduled issues. Private settings, credentials, roster, submissions, delivery journals, and local operational tools are excluded from the release source.
 
+**Versioning note:** There was no `v2.0` release; the tags jump from `v1.0.0` to `v2.1` as a cascading typo error. Existing tags are kept as published, and release numbering continues in the `v2.x` series.
+
 ## Sample newsletter
 
 [View the sample HTML](https://htmlpreview.github.io/?https://github.com/Strajevski/Sleepless-Newsletter/blob/main/templates/sample-issue.html) · [Download the HTML](https://raw.githubusercontent.com/Strajevski/Sleepless-Newsletter/main/templates/sample-issue.html)
