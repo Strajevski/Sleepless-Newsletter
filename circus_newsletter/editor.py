@@ -223,7 +223,8 @@ def validate_draft(draft: dict, issue: str, records: list[dict]) -> None:
                 raise EditorFailure(f"editor draft has empty {section} text")
     positions = draft.get("long_and_short", {"long": [], "short": []})
     if (not isinstance(positions, dict)
-            or set(positions) not in ({"long", "short"}, {"paired_count", "long", "short"})):
+            or set(positions) not in ({"long", "short"}, {"paired_count", "long", "short"},
+                                      {"paired_categories", "long", "short"})):
         raise EditorFailure("editor draft has invalid long_and_short")
     for side in ("long", "short"):
         if not isinstance(positions[side], list):
@@ -232,18 +233,31 @@ def validate_draft(draft: dict, issue: str, records: list[dict]) -> None:
     if (type(paired_count) is not int or paired_count < 0
             or paired_count > min(len(positions["long"]), len(positions["short"]))):
         raise EditorFailure("editor draft has invalid long_and_short paired_count")
+    categories = positions.get("paired_categories")
+    if categories is not None and (not isinstance(categories, list)
+                                   or any(not isinstance(c, str) or not c.strip() for c in categories)
+                                   or len(set(categories)) != len(categories)):
+        raise EditorFailure("editor draft has invalid paired_categories")
+    sides_by_category = {side: set() for side in ("long", "short")}
     for side in ("long", "short"):
         for item in positions[side]:
-            if (not isinstance(item, dict) or set(item) != {"text", "source_ids"}
+            expected = {"text", "source_ids", "category"} if categories is not None else {"text", "source_ids"}
+            if (not isinstance(item, dict) or set(item) != expected
                     or not isinstance(item["text"], str) or not item["text"].strip()
                     or not isinstance(item["source_ids"], list) or not item["source_ids"]):
                 raise EditorFailure("editor draft has invalid long_and_short item")
+            if categories is not None:
+                if not isinstance(item["category"], str) or not item["category"].strip():
+                    raise EditorFailure("editor draft has invalid long_and_short category")
+                sides_by_category[side].add(item["category"])
             for source_id in item["source_ids"]:
                 if not isinstance(source_id, str) or source_id not in by_id:
                     raise EditorFailure("editor draft cites an unknown long_and_short submission")
                 if not by_id[source_id]["body"].strip():
                     raise EditorFailure("editor draft cites an empty long_and_short submission")
                 covered.add(source_id)
+    if categories is not None and set(categories) != (sides_by_category["long"] & sides_by_category["short"]):
+        raise EditorFailure("editor draft paired_categories do not match shared categories")
     missing = {r["submission_id"] for r in records if r["body"].strip()} - covered
     if missing:
         raise EditorFailure("editor draft omitted one or more text submissions")
@@ -322,13 +336,17 @@ def issue_from_draft(draft: dict, records: list[dict]) -> dict:
     positions = {
         side: [{"text": item["text"], "source_ids": list(item["source_ids"]),
                 "contributors": list(dict.fromkeys(by_id[source]["display_name"]
-                                                    for source in item["source_ids"]))}
+                                                    for source in item["source_ids"])),
+                **({"category": item["category"]} if "category" in item else {})}
                for item in draft.get("long_and_short", {}).get(side, [])]
         for side in ("long", "short")
     }
     paired_count = draft.get("long_and_short", {}).get("paired_count")
     if paired_count is not None:
         positions["paired_count"] = paired_count
+    paired_categories = draft.get("long_and_short", {}).get("paired_categories")
+    if paired_categories is not None:
+        positions["paired_categories"] = list(paired_categories)
     return {"issue_week": draft["issue_week"], "title": draft["title"],
             "summary": draft["summary"], "feed": feed,
             "worth_your_time": draft["worth_your_time"], "personal_updates": updates,

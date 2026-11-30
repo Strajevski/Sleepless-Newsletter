@@ -131,6 +131,21 @@ class RenderTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "paired_count"):
             render_html(self.issue, self.schedule, self.template, preview=True, settings=self.settings)
 
+    def test_shared_category_renders_one_row_with_each_attribution(self):
+        self.issue["long_and_short"] = {
+            "paired_categories": ["Football"],
+            "long": [{"text": "Player A", "attribution": "Alex", "category": "Football"},
+                     {"text": "Manager B", "attribution": "Bob", "category": "Football"}],
+            "short": [{"text": "Player C", "attribution": "Charlie", "category": "Football"}],
+        }
+        page = render_html(self.issue, self.schedule, self.template, preview=True, settings=self.settings)
+        self.assertEqual(page.count("background:#eff5f0"), 1)
+        self.assertIn("Player A", page)
+        self.assertIn("Manager B", page)
+        self.assertIn("Player C", page)
+        plain = render_text(self.issue, self.schedule, settings=self.settings)
+        self.assertIn("Player A - Alex; Manager B - Bob | Player C - Charlie", plain)
+
     def test_gallery_requires_real_image_for_non_preview_render(self):
         with self.assertRaisesRegex(ValueError, "image_src"):
             render_html(self.issue, self.schedule, self.template, settings=self.settings)

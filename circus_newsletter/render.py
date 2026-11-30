@@ -80,6 +80,33 @@ def _paired_count(positions: dict) -> int:
     return count
 
 
+def _position_rows(positions: dict) -> tuple[list[tuple[list[dict], list[dict]]], dict[str, list[dict]]]:
+    """Keep each contributor's position intact inside a shared category row."""
+    if "paired_categories" not in positions:
+        count = _paired_count(positions)
+        rows = [([positions["long"][i]], [positions["short"][i]]) for i in range(count)]
+        return rows, {side: positions.get(side, [])[count:] for side in ("long", "short")}
+    categories = positions["paired_categories"]
+    if (not isinstance(categories, list) or any(not isinstance(c, str) or not c.strip()
+                                                 for c in categories)
+            or len(set(categories)) != len(categories)):
+        raise ValueError("Long/Short paired_categories is invalid")
+    for side in ("long", "short"):
+        if any(not isinstance(item.get("category"), str) or not item["category"].strip()
+               for item in positions.get(side, [])):
+            raise ValueError("Long/Short category is invalid")
+    shared = ({item["category"] for item in positions.get("long", [])}
+              & {item["category"] for item in positions.get("short", [])})
+    if set(categories) != shared:
+        raise ValueError("Long/Short paired_categories do not match shared categories")
+    rows = [([item for item in positions["long"] if item["category"] == category],
+             [item for item in positions["short"] if item["category"] == category])
+            for category in categories]
+    remainder = {side: [item for item in positions.get(side, [])
+                        if item["category"] not in shared] for side in ("long", "short")}
+    return rows, remainder
+
+
 def _sleepless_take(issue: dict, *, allow_empty: bool = False) -> str:
     take = issue.get("sleepless_take", "")
     if not isinstance(take, str) or (not take.strip() and not allow_empty):
@@ -177,7 +204,7 @@ def render_html(issue: dict, schedule: dict, template_path: Path, *, preview: bo
     positions = issue.get("long_and_short", {})
     positions_html = ""
     if any(positions.get(side) for side in ("long", "short")):
-        paired_count = _paired_count(positions)
+        paired_rows, remainder = _position_rows(positions)
         headings_html = []
         for side, label in (("long", "Long"), ("short", "Short")):
             pad = "0 16px 10px 0" if side == "long" else "0 0 10px 16px"
@@ -192,10 +219,12 @@ def render_html(issue: dict, schedule: dict, template_path: Path, *, preview: bo
             'border="0" width="100%" style="border-collapse:collapse;width:100%;table-layout:fixed;">'
             '<tr>' + "".join(headings_html) + '</tr></table>'
         ]
-        for index in range(paired_count):
+        for long_items, short_items in paired_rows:
             cells = []
             for side, label in (("long", "Long"), ("short", "Short")):
-                item = _group_positions([positions[side][index]])[0]
+                items = _group_positions(long_items if side == "long" else short_items)
+                content = "".join('<p style="margin:0 0 9px;line-height:1.18;overflow-wrap:anywhere;">'
+                                  + _position_markup(item) + '</p>' for item in items)
                 cells.append(
                     '<td class="circus-position-column circus-pair-cell'
                     + (' circus-pair-short' if side == "short" else "")
@@ -203,7 +232,7 @@ def render_html(issue: dict, schedule: dict, template_path: Path, *, preview: bo
                     '<span class="circus-mobile-label" style="display:none;margin:0 0 5px;'
                     'color:#20463a;font-size:11px;font-weight:700;letter-spacing:1.2px;">'
                     + _escape(headings.get(side, label).upper()) + '</span>'
-                    + _position_markup(item) + '</td>'
+                    + content + '</td>'
                 )
             parts.append(
                 '<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" '
@@ -216,7 +245,7 @@ def render_html(issue: dict, schedule: dict, template_path: Path, *, preview: bo
             entries = "".join(
                 '<p style="margin:0 0 17px;line-height:1.18;overflow-wrap:anywhere;">'
                 + _position_markup(item) + '</p>'
-                for item in _group_positions(positions.get(side, [])[paired_count:])
+                for item in _group_positions(remainder[side])
             )
             pad = "0 18px 0 0" if side == "long" else "0 0 0 18px"
             columns.append(
@@ -228,11 +257,11 @@ def render_html(issue: dict, schedule: dict, template_path: Path, *, preview: bo
                 'color:#20463a;font-size:11px;font-weight:700;letter-spacing:1.2px;">'
                 + _escape(headings.get(side, label).upper()) + '</span>' + entries + '</td>'
             )
-        if any(positions.get(side, [])[paired_count:] for side in ("long", "short")):
+        if any(remainder[side] for side in ("long", "short")):
             parts.append(
                 '<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" '
                 'style="border-collapse:collapse;width:100%;table-layout:fixed;'
-                + ('margin-top:14px;' if paired_count else '') + '"><tr>'
+                + ('margin-top:14px;' if paired_rows else '') + '"><tr>'
                 + "".join(columns) + '</tr></table>'
             )
         positions_html = (
@@ -300,20 +329,21 @@ def render_text(issue: dict, schedule: dict, *, allow_empty_take: bool = False,
                        ("gallery", issue.get("gallery", []))):
         if key == "long_and_short":
             if any(items.get(side) for side in ("long", "short")):
-                paired_count = _paired_count(items)
-                if paired_count:
+                paired_rows, remainder = _position_rows(items)
+                if paired_rows:
                     lines.extend(["PAIRED LONG / SHORT", ""])
-                    for index in range(paired_count):
-                        long = _group_positions([items["long"][index]])[0]
-                        short = _group_positions([items["short"][index]])[0]
-                        lines.extend([f"{long['text']} - {long['attribution']} | "
-                                      f"{short['text']} - {short['attribution']}", ""])
+                    for long_items, short_items in paired_rows:
+                        long = "; ".join(f"{item['text']} - {item['attribution']}"
+                                         for item in _group_positions(long_items))
+                        short = "; ".join(f"{item['text']} - {item['attribution']}"
+                                          for item in _group_positions(short_items))
+                        lines.extend([f"{long} | {short}", ""])
                 for side, label in (("long", "Long"), ("short", "Short")):
-                    remainder = items.get(side, [])[paired_count:]
-                    if not remainder and paired_count:
+                    remaining = remainder[side]
+                    if not remaining and paired_rows:
                         continue
                     lines.extend([headings.get(side, label).upper(), ""])
-                    for item in _group_positions(remainder):
+                    for item in _group_positions(remaining):
                         lines.extend([f"{item['text']} - {item['attribution']}", ""])
             continue
         if items:

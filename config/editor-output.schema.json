@@ -17,10 +17,10 @@
       "text": {"type": "string"}
     }, "required": ["member_id", "source_ids", "text"], "additionalProperties": false}},
     "long_and_short": {"type": "object", "properties": {
-      "paired_count": {"type": "integer", "minimum": 0},
+      "paired_categories": {"type": "array", "items": {"type": "string"}},
       "long": {"type": "array", "items": {"$ref": "#/$defs/position"}},
       "short": {"type": "array", "items": {"$ref": "#/$defs/position"}}
-    }, "required": ["paired_count", "long", "short"], "additionalProperties": false},
+    }, "required": ["paired_categories", "long", "short"], "additionalProperties": false},
     "gallery": {"type": "array", "items": {"type": "object", "properties": {},
                 "required": [], "additionalProperties": false}},
     "sleepless_take": {"type": "string"},
@@ -35,8 +35,9 @@
   "$defs": {
     "position": {"type": "object", "properties": {
       "text": {"type": "string"},
-      "source_ids": {"type": "array", "items": {"type": "string"}}
-    }, "required": ["text", "source_ids"], "additionalProperties": false}
+      "source_ids": {"type": "array", "items": {"type": "string"}},
+      "category": {"type": "string"}
+    }, "required": ["text", "source_ids", "category"], "additionalProperties": false}
   },
   "required": ["issue_week", "title", "summary", "feed", "worth_your_time",
                "personal_updates", "long_and_short", "gallery", "sleepless_take", "take_source_ids", "editorial_notes"],

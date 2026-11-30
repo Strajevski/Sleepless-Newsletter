@@ -51,6 +51,29 @@ class PositionValidationTests(unittest.TestCase):
         issue = issue_from_draft(self.draft, self.records)
         self.assertEqual(issue["long_and_short"]["paired_count"], 1)
 
+    def test_shared_category_preserves_individual_positions(self):
+        self.draft["long_and_short"] = {
+            "paired_categories": ["Football"],
+            "long": [{"text": "Player A", "source_ids": ["alex-001"], "category": "Football"},
+                     {"text": "Manager B", "source_ids": ["bob-001"], "category": "Football"}],
+            "short": [{"text": "Player C", "source_ids": ["charlie-001"], "category": "Football"}],
+        }
+        validate_draft(self.draft, "2026-W40", self.records)
+        issue = issue_from_draft(self.draft, self.records)["long_and_short"]
+        self.assertEqual(issue["paired_categories"], ["Football"])
+        self.assertEqual([entry["contributors"] for entry in issue["long"]], [["Alex"], ["Bob"]])
+        self.assertEqual([entry["category"] for entry in issue["long"]], ["Football", "Football"])
+
+    def test_shared_categories_must_all_be_paired(self):
+        self.draft["long_and_short"] = {
+            "paired_categories": [],
+            "long": [{"text": "Player A", "source_ids": ["alex-001"], "category": "Football"},
+                     {"text": "Manager B", "source_ids": ["bob-001"], "category": "Football"}],
+            "short": [{"text": "Player C", "source_ids": ["charlie-001"], "category": "Football"}],
+        }
+        with self.assertRaisesRegex(EditorFailure, "paired_categories"):
+            validate_draft(self.draft, "2026-W40", self.records)
+
     def test_invalid_pair_counts_are_rejected(self):
         for count in (-1, True, 2, "1"):
             with self.subTest(count=count):
