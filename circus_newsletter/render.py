@@ -215,7 +215,9 @@ def render_html(issue: dict, schedule: dict, template_path: Path, *, preview: bo
                 + _escape(headings.get(side, label).upper()) + '</h2></td>'
             )
         parts = [
-            '<table class="circus-position-head" role="presentation" cellpadding="0" cellspacing="0" '
+            '<table class="circus-position-head'
+            + (' circus-paired-head' if paired_rows else '')
+            + '" role="presentation" cellpadding="0" cellspacing="0" '
             'border="0" width="100%" style="border-collapse:collapse;width:100%;table-layout:fixed;">'
             '<tr>' + "".join(headings_html) + '</tr></table>'
         ]
