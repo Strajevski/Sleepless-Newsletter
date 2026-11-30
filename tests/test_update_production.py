@@ -81,7 +81,9 @@ class UpdateProductionTests(unittest.TestCase):
             self.run_git(production, "checkout", "--detach")
             python = production / ".venv-host/Scripts/python.exe"
             python.parent.mkdir(parents=True)
-            shutil.copy2(sys.executable, python)
+            # A venv's python.exe depends on its adjacent pyvenv.cfg; the
+            # standalone base executable works in this temporary checkout.
+            shutil.copy2(getattr(sys, "_base_executable", sys.executable), python)
             (source / "README.md").write_text("new release\n", encoding="utf-8")
             self.run_git(source, "add", "README.md")
             self.run_git(source, "commit", "-m", "published change")
