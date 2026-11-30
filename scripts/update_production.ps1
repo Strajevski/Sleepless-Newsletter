@@ -1,6 +1,6 @@
 # Run on the production Windows host, from any directory, after publishing main.
 param(
-    [string]$Remote = 'github',
+    [string]$Remote = 'origin',
     [string]$Branch = 'main'
 )
 
@@ -32,10 +32,19 @@ try {
     if ([System.IO.Path]::GetFullPath($top).TrimEnd('\', '/') -ne $root.TrimEnd('\', '/')) {
         throw "The script is not in the production Git checkout: $root"
     }
-    $currentBranch = [string](Invoke-Git @('symbolic-ref', '--quiet', '--short', 'HEAD'))
-    if ($currentBranch -ne $Branch) { throw "Checkout is on '$currentBranch', expected '$Branch'." }
-    if (@(Invoke-Git @('status', '--porcelain')).Count) {
-        throw 'The production checkout has local changes. Inspect git status before updating.'
+    $currentBranch = & git symbolic-ref --quiet --short HEAD
+    if ($LASTEXITCODE -notin @(0, 1)) { throw 'Could not identify the checked-out Git branch.' }
+    if ($LASTEXITCODE -eq 0 -and $currentBranch -ne $Branch) {
+        throw "Checkout is on '$currentBranch', expected '$Branch' or detached HEAD."
+    }
+    # Some Windows installations report a tracked file as modified solely
+    # because its stat/line-ending metadata is stale. Compare content instead.
+    & git diff --quiet --exit-code
+    if ($LASTEXITCODE -ne 0) { throw 'The production checkout has unstaged content changes.' }
+    & git diff --cached --quiet --exit-code
+    if ($LASTEXITCODE -ne 0) { throw 'The production checkout has staged changes.' }
+    if (@(Invoke-Git @('ls-files', '--others', '--exclude-standard')).Count) {
+        throw 'The production checkout has untracked files.'
     }
     $null = Invoke-Git @('remote', 'get-url', $Remote)
     $python = Join-Path $root '.venv-host\Scripts\python.exe'

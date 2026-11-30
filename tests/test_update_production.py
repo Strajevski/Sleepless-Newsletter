@@ -29,7 +29,7 @@ function global:Enable-ScheduledTask {
     $global:Task.State = 'Ready'
 }
 $failed = $false
-try { & $Script -Remote github } catch {
+try { & $Script } catch {
     $failed = $true
     if (-not $ExpectFailure) { throw }
     Write-Output ('EXPECTED_ERROR:' + $_.Exception.Message)
@@ -78,7 +78,7 @@ class UpdateProductionTests(unittest.TestCase):
             self.run_git(source, "remote", "add", "github", str(remote))
             self.run_git(source, "push", "-u", "github", "main")
             self.run_git(base, "clone", "-b", "main", str(remote), str(production))
-            self.run_git(production, "remote", "rename", "origin", "github")
+            self.run_git(production, "checkout", "--detach")
             python = production / ".venv-host/Scripts/python.exe"
             python.parent.mkdir(parents=True)
             shutil.copy2(sys.executable, python)
@@ -96,6 +96,7 @@ class UpdateProductionTests(unittest.TestCase):
             self.assertIn("checks passed", result.stdout)
             self.assertEqual((production / "README.md").read_text(encoding="utf-8"),
                              "new release\n")
+            self.assertEqual(self.run_git(production, "rev-parse", "--abbrev-ref", "HEAD"), "HEAD")
             self.assertEqual(self.run_git(production, "rev-parse", "HEAD"),
                              self.run_git(source, "rev-parse", "HEAD"))
             backups = list((production / "private/deploy-backups").glob("*/source-before.zip"))

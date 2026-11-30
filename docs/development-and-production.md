@@ -13,11 +13,20 @@ cd 'C:\Newsletter'
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\update_production.ps1
 ```
 
-The script defaults to the `github` remote and `main` branch. If the production checkout names the published remote differently, inspect `git remote -v` and pass `-Remote origin` (or the correct name). It requires a clean production checkout and a fast-forward. It verifies task ownership, waits for the ordinary newsletter tasks to be idle, pauses their triggers, stops a running Discord bot, saves a source and private-configuration backup under ignored `private/deploy-backups/`, updates Git, runs the test suite and offline doctor with `.venv-host`, then restores the tasks that were enabled. If checks fail after updating code, the tasks remain disabled for inspection. It does not install dependencies or migrate configuration; releases that need those steps require a separate plan.
+The script defaults to the `origin` remote and `main` branch. It accepts production's detached HEAD or a checked-out `main`, and requires a fast-forward with no staged, unstaged content, or untracked files. A status-only line-ending change does not block it. If the production checkout names the published remote differently, inspect `git remote -v` and pass `-Remote github` (or the correct name). It verifies task ownership, waits for the ordinary newsletter tasks to be idle, pauses their triggers, stops a running Discord bot, saves a source and private-configuration backup under ignored `private/deploy-backups/`, updates Git, runs the test suite and offline doctor with `.venv-host`, then restores the tasks that were enabled. If checks fail after updating code, the tasks remain disabled for inspection. It does not install dependencies or migrate configuration; releases that need those steps require a separate plan.
 
 Replace `C:\Newsletter` in the example with the production checkout path.
 
-The script must already exist in the production checkout. For the first deployment of this script, use the manual procedure above to update production and verify it; later updates can use the script. Do not run it from a network share on another computer: Task Scheduler and protected credentials belong to the production host.
+The script must already exist in the production checkout. For its first deployment, back up the checkout and private configuration, disable the enabled Circus tasks, wait for intake and delivery to finish, and stop the Discord bot. Then, on the production host, run:
+
+```powershell
+git fetch origin main
+git merge --ff-only FETCH_HEAD
+.\.venv-host\Scripts\python.exe -m unittest discover -s tests
+.\.venv-host\Scripts\python.exe scripts\doctor.py --offline
+```
+
+Restore only the tasks that were previously enabled after the checks pass; restart the bot if it was running. This works from production's detached HEAD without moving its old local `main` branch. Later updates can use the script. Do not run it from a network share on another computer: Task Scheduler and protected credentials belong to the production host.
 
 Keep mailbox identity, credentials, roster, relay mapping and runtime data private. `config/settings.json`, legacy `config/mail.json`, `config/roster.json`, `config/relays.local.json`, `config/secrets/`, issues, submissions, journals, logs and local environments are ignored. Inspect staged files before every public commit. Schedule and model configuration files are tracked; review local configuration changes before updating or committing them.
 
